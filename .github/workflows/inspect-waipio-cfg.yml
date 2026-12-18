@@ -1,0 +1,23 @@
+name: Inspect sm8450 Build Config
+
+on:
+  workflow_dispatch:
+
+jobs:
+  inspect-cfg:
+    runs-on: ubuntu-22.04
+
+    steps:
+      - name: Inspect sm8450.json & BootShim
+        run: |
+          git clone --depth 1 https://github.com/Project-Aloha/mu_aloha_platforms.git
+          echo "=== build_cfg/sm8450.json ==="
+          cat mu_aloha_platforms/build_cfg/sm8450.json
+          echo "=== build_boot_shim.sh ==="
+          cat mu_aloha_platforms/build_boot_shim.sh
+          echo "=== qcom-hdk8450 Defines.dsc.inc ==="
+          cat mu_aloha_platforms/Platforms/WaipioPkg/Device/qcom-hdk8450/Defines.dsc.inc || true
+          echo "=== qcom-hdk8450 PcdsFixedAtBuild.dsc.inc ==="
+          cat mu_aloha_platforms/Platforms/WaipioPkg/Device/qcom-hdk8450/PcdsFixedAtBuild.dsc.inc || true
+          echo "=== pip-requirements.txt ==="
+          cat mu_aloha_platforms/pip-requirements.txt || true
