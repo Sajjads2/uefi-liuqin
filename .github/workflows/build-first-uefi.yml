@@ -66,6 +66,12 @@ jobs:
           gEfiMdeModulePkgTokenSpaceGuid.PcdConOutRow|94
           EOF
 
+      - name: Setup & Update Stuart Dependencies
+        working-directory: mu_aloha_platforms
+        run: |
+          stuart_setup -c Platforms/WaipioPkg/PlatformBuildNoSb.py TOOL_CHAIN_TAG=CLANGPDB
+          stuart_update -c Platforms/WaipioPkg/PlatformBuildNoSb.py TOOL_CHAIN_TAG=CLANGPDB
+
       - name: Build BootShim & UEFI for xiaomi-liuqin
         working-directory: mu_aloha_platforms
         run: |
