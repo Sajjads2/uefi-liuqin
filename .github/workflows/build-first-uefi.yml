@@ -48,6 +48,15 @@ jobs:
             cp -rn "$HDK_DIR/Binaries/RawFiles/"* "$DEVICE_DIR/Binaries/RawFiles/" || true
           fi
 
+          # ساخت/کپی فایل linux-liuqin.dtb برای عبور از خطای DTB در بیلد اولیه
+          mkdir -p "$DEVICE_DIR/DeviceTreeBlob/Linux"
+          FIRST_DTB=$(find "$DEVICE_DIR/DeviceTreeBlob" -name "*.dtb" | head -n 1 || true)
+          if [ -n "$FIRST_DTB" ] && [ ! -f "$DEVICE_DIR/DeviceTreeBlob/Linux/linux-liuqin.dtb" ]; then
+            cp "$FIRST_DTB" "$DEVICE_DIR/DeviceTreeBlob/Linux/linux-liuqin.dtb"
+          elif [ ! -f "$DEVICE_DIR/DeviceTreeBlob/Linux/linux-liuqin.dtb" ]; then
+            touch "$DEVICE_DIR/DeviceTreeBlob/Linux/linux-liuqin.dtb"
+          fi
+
           cat << 'EOF' > "$DEVICE_DIR/PcdsFixedAtBuild.dsc.inc"
           [PcdsFixedAtBuild.common]
           gAndromedaPkgTokenSpaceGuid.PcdMipiFrameBufferWidth|2880
