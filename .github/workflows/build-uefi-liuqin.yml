@@ -1,0 +1,42 @@
+name: Build UEFI Check (Waipio / liuqin)
+​on:
+workflow_dispatch:
+​jobs:
+check-and-build:
+runs-on: ubuntu-22.04
+​steps:
+- name: Checkout user repo
+uses: actions/checkout@v4
+​- name: Inspect WaipioPkg & build_uefi.py
+run: |
+git clone --depth 1 https://github.com/Project-Aloha/mu_aloha_platforms.git
+echo "=== WaipioPkg files ="
+find mu_aloha_platforms/Platforms/WaipioPkg -maxdepth 3 | sort
+echo "= build_cfg files ="
+ls -la mu_aloha_platforms/build_cfg/
+echo "= build_uefi.py usage ="
+python3 mu_aloha_platforms/build_uefi.py --help || true
+echo "= BootShim files ==="
+find mu_aloha_platforms/BootShim -maxdepth 3 | sort
+​- name: Check liuqin binary count & key DXE drivers
+run: |
+git clone --depth 1 --filter=blob:none --sparse https://github.com/Project-Aloha/BinariesBackup.git
+cd BinariesBackup
+git sparse-checkout set xiaomi-liuqin
+echo "=== Total .efi files for liuqin ="
+find xiaomi-liuqin -name "*.efi" | wc -l
+echo "= Key DXE drivers ==="
+find xiaomi-liuqin -name "*.efi" | grep -E "DisplayDxe|UFSDxe|PmicDxe|ButtonsDxe|UsbBusDxe|SdccDxe|QcomBds" | sort
+​- name: Install basic UEFI build dependencies
+run: |
+sudo apt-get update
+sudo apt-get install -y --no-install-recommends 
+build-essential uuid-dev nasm iasl gcc-aarch64-linux-gnu 
+python3-pip python3-distutils device-tree-compiler
+aarch64-linux-gnu-gcc --version | head -n 1
+​- name: Attempt BootShim build (if Makefile/script exists)
+run: |
+ls -la mu_aloha_platforms/BootShim/
+if [ -f mu_aloha_platforms/build_boot_shim.sh ]; then
+cat mu_aloha_platforms/build_boot_shim.sh
+fi
