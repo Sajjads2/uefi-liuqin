@@ -1,0 +1,29 @@
+name: Inspect liuqin & Waipio/Cape
+
+on:
+  workflow_dispatch:
+
+jobs:
+  inspect:
+    runs-on: ubuntu-22.04
+
+    steps:
+      - name: Inspect BinariesBackup/xiaomi-liuqin
+        run: |
+          echo "=== Cloning BinariesBackup (sparse for liuqin) ==="
+          git clone --depth 1 --filter=blob:none --sparse https://github.com/Project-Aloha/BinariesBackup.git
+          cd BinariesBackup
+          git sparse-checkout set xiaomi-liuqin
+          echo "=== Files inside xiaomi-liuqin ==="
+          find xiaomi-liuqin -maxdepth 4 | sort | head -n 100
+
+      - name: Inspect mu_aloha_platforms structure
+        run: |
+          echo "=== Cloning mu_aloha_platforms (shallow) ==="
+          git clone --depth 1 https://github.com/Project-Aloha/mu_aloha_platforms.git
+          echo "=== Top level of mu_aloha_platforms ==="
+          ls -la mu_aloha_platforms/
+          echo "=== Platforms directory ==="
+          ls -la mu_aloha_platforms/Platforms/ 2>/dev/null || true
+          echo "=== Searching for waipio / cape / sm8475 / taro ==="
+          find mu_aloha_platforms -maxdepth 4 -iname "*waipio*" -o -iname "*cape*" -o -iname "*taro*" -o -iname "*zizhan*" -o -iname "*pong*" | sort || true
