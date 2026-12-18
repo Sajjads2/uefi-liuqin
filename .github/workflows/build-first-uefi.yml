@@ -35,11 +35,18 @@ jobs:
       - name: Prepare xiaomi-liuqin device package
         run: |
           DEVICE_DIR="mu_aloha_platforms/Platforms/WaipioPkg/Device/xiaomi-liuqin"
-          cp -r mu_aloha_platforms/Platforms/WaipioPkg/Device/qcom-hdk8450 "$DEVICE_DIR"
+          HDK_DIR="mu_aloha_platforms/Platforms/WaipioPkg/Device/qcom-hdk8450"
+          cp -r "$HDK_DIR" "$DEVICE_DIR"
 
           rm -rf "$DEVICE_DIR/Binaries"
           mkdir -p "$DEVICE_DIR/Binaries"
           cp -r BinariesBackup/xiaomi-liuqin/BOOT.MXF.2.0-01018.3-WAIPIO-1/* "$DEVICE_DIR/Binaries/"
+
+          # کپی فایل‌های RawFiles (مثل logo2.bmp) از qcom-hdk8450 در صورت نبودن
+          if [ -d "$HDK_DIR/Binaries/RawFiles" ]; then
+            mkdir -p "$DEVICE_DIR/Binaries/RawFiles"
+            cp -rn "$HDK_DIR/Binaries/RawFiles/"* "$DEVICE_DIR/Binaries/RawFiles/" || true
+          fi
 
           cat << 'EOF' > "$DEVICE_DIR/PcdsFixedAtBuild.dsc.inc"
           [PcdsFixedAtBuild.common]
