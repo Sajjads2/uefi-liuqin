@@ -1,0 +1,35 @@
+name: Check Sources & Explore liuqin
+
+on:
+  workflow_dispatch: # امکان اجرای دستی با یک کلیک
+
+jobs:
+  explore:
+    runs-on: ubuntu-22.04
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check Project-Aloha BinariesBackup for liuqin
+        run: |
+          echo "=== Cloning BinariesBackup (shallow) ==="
+          git clone --depth 1 https://github.com/Project-Aloha/BinariesBackup.git
+          echo "=== Searching for liuqin ==="
+          find BinariesBackup -maxdepth 3 -iname "*liuqin*" || echo "Not found in BinariesBackup"
+          echo "=== Checking Xiaomi devices in BinariesBackup ==="
+          ls -la BinariesBackup/xiaomi/ 2>/dev/null || ls -la BinariesBackup/ || true
+
+      - name: Check mu_aloha_platforms for SM8475 & zizhan
+        run: |
+          echo "=== Cloning mu_aloha_platforms (shallow) ==="
+          git clone --depth 1 https://github.com/Project-Aloha/mu_aloha_platforms.git
+          echo "=== Searching for SM8475 / liuqin / zizhan / pong ==="
+          find mu_aloha_platforms/Platforms -maxdepth 3 -iname "*liuqin*" -o -iname "*zizhan*" -o -iname "*pong*" -o -iname "*8475*" || true
+          echo "=== Listing Platforms/Xiaomi ==="
+          ls -la mu_aloha_platforms/Platforms/Xiaomi/ 2>/dev/null || true
+
+      - name: Check Device Tree Repo (xiaomipad-6pro-mainline)
+        run: |
+          echo "=== Checking yzddmr6/xiaomipad-6pro-mainline ==="
+          git ls-remote https://github.com/yzddmr6/xiaomipad-6pro-mainline.git HEAD || echo "Repo not accessible"
