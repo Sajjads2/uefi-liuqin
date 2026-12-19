@@ -1,4 +1,4 @@
-name: Build UEFI liuqin (Silicium / zizhan base)
+name: Build UEFI liuqin (DEBUG Display)
 
 on:
   workflow_dispatch:
@@ -24,26 +24,28 @@ jobs:
           sudo apt-get update
           bash ./setup_env.sh -p apt
 
-      - name: Patch resolution & name for Xiaomi Pad 6 Pro (liuqin)
+      - name: Patch for Xiaomi Pad 6 Pro (liuqin) DEBUG & Display
         working-directory: uefi-zizhan
         run: |
           DSC="Platforms/Xiaomi/zizhanPkg/zizhan.dsc"
+          # تنظیم رزولوشن واقعی Xiaomi Pad 6 Pro (2880x1800)
           sed -i 's/PcdFrameBufferWidth|2160/PcdFrameBufferWidth|2880/g' "$DSC"
           sed -i 's/PcdFrameBufferHeight|1916/PcdFrameBufferHeight|1800/g' "$DSC"
+          # فعال کردن Display Driver اختصاصی در صورت وجود (0 = SimpleFb)
           sed -i 's/USE_CUSTOM_DISPLAY_DRIVER      = 1/USE_CUSTOM_DISPLAY_DRIVER      = 0/g' "$DSC"
           echo "=== Patched display settings ==="
           grep -iE "FrameBuffer|USE_CUSTOM_DISPLAY_DRIVER" "$DSC" || true
 
-      - name: Build UEFI for zizhan (patched for liuqin)
+      - name: Build UEFI DEBUG for zizhan (patched for liuqin)
         working-directory: uefi-zizhan
         run: |
-          python3 build_uefi.py -d zizhan -r RELEASE -c
+          python3 build_uefi.py -d zizhan -r DEBUG -c
 
       - name: Find & upload built UEFI images
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: uefi-liuqin-silicium
+          name: uefi-liuqin-debug
           path: |
             uefi-zizhan/Mu-*
             uefi-zizhan/out/**/*.img
