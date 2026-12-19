@@ -1,0 +1,21 @@
+name: Inspect zizhanPkg Details
+
+on:
+  workflow_dispatch:
+
+jobs:
+  inspect:
+    runs-on: ubuntu-22.04
+
+    steps:
+      - name: Inspect zizhanPkg DSC & FDF & Config
+        run: |
+          git clone --depth 1 https://github.com/qiumochen/uefi-zizhan.git
+          echo "=== zizhan.fdf (first 40 lines) ==="
+          head -n 40 uefi-zizhan/Platforms/Xiaomi/zizhanPkg/zizhan.fdf
+          echo "=== zizhan.dsc (FD / Resolution / SMBIOS) ==="
+          grep -iE "FD_BASE|FD_SIZE|FrameBuffer|Resolution|ConOut|Display|Header" uefi-zizhan/Platforms/Xiaomi/zizhanPkg/zizhan.dsc | head -n 40 || true
+          echo "=== zizhan build script / mkbootimg ==="
+          find uefi-zizhan -maxdepth 2 -iname "*.sh" -o -iname "*.py" -o -iname "*.yml" | sort
+          echo "=== Check MemoryMap in zizhan ==="
+          find uefi-zizhan -iname "*MemoryMap*" | head -n 10
