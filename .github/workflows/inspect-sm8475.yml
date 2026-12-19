@@ -1,0 +1,31 @@
+name: Inspect Xiaomi SM8475 UEFI Configs
+
+on:
+  workflow_dispatch:
+
+jobs:
+  inspect:
+    runs-on: ubuntu-22.04
+
+    steps:
+      - name: Check zizhan & pong configs
+        run: |
+          echo "=== Checking qiumochen/uefi-zizhan ==="
+          git clone --depth 1 https://github.com/qiumochen/uefi-zizhan.git 2>/dev/null || echo "zizhan not accessible"
+          if [ -d uefi-zizhan ]; then
+            find uefi-zizhan -maxdepth 4 | sort | head -n 60
+          fi
+
+          echo "=== Checking Chengdong-Yu/uefi-pong ==="
+          git clone --depth 1 https://github.com/Chengdong-Yu/uefi-pong.git 2>/dev/null || echo "pong not accessible"
+          if [ -d uefi-pong ]; then
+            find uefi-pong -maxdepth 4 | sort | head -n 60
+          fi
+
+      - name: Check mu_aloha_platforms sm8450 BootShim & mkbootimg
+        run: |
+          git clone --depth 1 https://github.com/Project-Aloha/mu_aloha_platforms.git
+          echo "=== build_cfg/sm8450.json ==="
+          cat mu_aloha_platforms/build_cfg/sm8450.json
+          echo "=== BootShim/BootShim.S ==="
+          cat mu_aloha_platforms/BootShim/BootShim.S
