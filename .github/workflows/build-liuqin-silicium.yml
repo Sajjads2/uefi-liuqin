@@ -1,4 +1,4 @@
-name: Build UEFI liuqin (Force Real PMIC & SPMI)
+name: Build UEFI liuqin (Real PmicDxeLa & SPMIDxe)
 
 on:
   workflow_dispatch:
@@ -27,7 +27,7 @@ jobs:
           sudo apt-get update
           bash ./setup_env.sh -p apt
 
-      - name: Inspect & Force-Replace SPMI / PmicDxe with real liuqin binaries
+      - name: Patch display & replace PmicDxe/SPMI with real liuqin drivers
         run: |
           DSC="uefi-zizhan/Platforms/Xiaomi/zizhanPkg/zizhan.dsc"
           sed -i 's/PcdFrameBufferWidth|2160/PcdFrameBufferWidth|1800/g' "$DSC"
@@ -36,21 +36,28 @@ jobs:
 
           LIUQIN_BIN="BinariesBackup/xiaomi-liuqin/BOOT.MXF.2.0-01018.3-WAIPIO-1"
 
-          echo "=== Files matching SPMI/Pmic in uefi-zizhan ==="
-          find uefi-zizhan -iname "*spmi*" -o -iname "*pmic*" | grep -E "\.efi$|\.depex$" || true
+          # پیدا کردن دقیق فایل‌های SPMI و PmicDxe واقعی تبلت liuqin
+          LIUQIN_SPMI=$(find "$LIUQIN_BIN" -type f -iname "*spmi*.efi" | head -n 1 || true)
+          LIUQIN_PMIC=$(find "$LIUQIN_BIN" -type f -iname "*pmic*.efi" | grep -iE "PmicDxe" | head -n 1 || true)
 
-          echo "=== Files matching SPMI/Pmic in liuqin ==="
-          find "$LIUQIN_BIN" -iname "*spmi*" -o -iname "*pmic*" | grep -E "\.efi$|\.depex$" || true
+          echo "Real liuqin SPMI: ${LIUQIN_SPMI:-NOT FOUND}"
+          echo "Real liuqin PMIC: ${LIUQIN_PMIC:-NOT FOUND}"
 
-          # جایگزینی قطعی تمام فایل‌های SPMI و PmicDxe (چه SPMI.efi چه SPMIDxe.efi و depex ها)
-          for SRC in $(find "$LIUQIN_BIN" -type f \( -iname "*spmi*.efi" -o -iname "*pmic*.efi" -o -iname "*spmi*.depex" -o -iname "*pmic*.depex" \)); do
-            FNAME=$(basename "$SRC")
-            echo "Processing liuqin file: $FNAME"
-            for DST in $(find uefi-zizhan -type f -iname "$FNAME"); do
-              echo "  -> OVERWRITING: $DST"
-              cp -fv "$SRC" "$DST"
+          # جایگزینی در تمام پوشه‌های Binaries داخل uefi-zizhan (چه SPMI.efi چه SPMIDxe.efi)
+          if [ -n "$LIUQIN_SPMI" ]; then
+            for DST in $(find uefi-zizhan/Binaries -type f \( -iname "SPMIDxe.efi" -o -iname "SPMI.efi" \)); do
+              echo "OVERWRITING SPMI -> $DST"
+              cp -f "$LIUQIN_SPMI" "$DST"
             done
-          done
+          fi
+
+          # جایگزینی در تمام پوشه‌های Binaries داخل uefi-zizhan (چه PmicDxeLa.efi چه PmicDxe.efi)
+          if [ -n "$LIUQIN_PMIC" ]; then
+            for DST in $(find uefi-zizhan/Binaries -type f \( -iname "PmicDxeLa.efi" -o -iname "PmicDxe.efi" -o -iname "PmicDxeLa.patched.efi" \)); do
+              echo "OVERWRITING PMIC -> $DST"
+              cp -f "$LIUQIN_PMIC" "$DST"
+            done
+          fi
 
       - name: Build UEFI DEBUG for zizhan (patched for liuqin)
         working-directory: uefi-zizhan
@@ -61,7 +68,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: uefi-liuqin-real-pmic-v2
+          name: uefi-liuqin-real-pmic-final
           path: |
             uefi-zizhan/Mu-*
             uefi-zizhan/out/**/*.img
