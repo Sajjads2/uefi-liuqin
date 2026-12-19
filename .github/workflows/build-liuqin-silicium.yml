@@ -1,4 +1,4 @@
-name: Build UEFI liuqin (DEBUG 1800x2880)
+name: Build UEFI liuqin (Real PMIC & SPMI)
 
 on:
   workflow_dispatch:
@@ -14,9 +14,12 @@ jobs:
       - name: Checkout user repo
         uses: actions/checkout@v4
 
-      - name: Clone uefi-zizhan
+      - name: Clone uefi-zizhan & xiaomi-liuqin binaries
         run: |
           git clone --depth 1 --recursive https://github.com/qiumochen/uefi-zizhan.git
+          git clone --depth 1 --filter=blob:none --sparse https://github.com/Project-Aloha/BinariesBackup.git
+          cd BinariesBackup
+          git sparse-checkout set xiaomi-liuqin
 
       - name: Setup build environment
         working-directory: uefi-zizhan
@@ -24,18 +27,30 @@ jobs:
           sudo apt-get update
           bash ./setup_env.sh -p apt
 
-      - name: Patch for Xiaomi Pad 6 Pro (liuqin) Portrait Stride 1800x2880
-        working-directory: uefi-zizhan
+      - name: Patch display & replace PmicDxe/SPMI with real liuqin binaries
         run: |
-          DSC="Platforms/Xiaomi/zizhanPkg/zizhan.dsc"
-          # اصلاح عرض و ارتفاع واقعی سخت‌افزاری پنل (1800x2880) تا حروف کج و لرزیده نشوند
+          DSC="uefi-zizhan/Platforms/Xiaomi/zizhanPkg/zizhan.dsc"
           sed -i 's/PcdFrameBufferWidth|2160/PcdFrameBufferWidth|1800/g' "$DSC"
           sed -i 's/PcdFrameBufferHeight|1916/PcdFrameBufferHeight|2880/g' "$DSC"
           sed -i 's/USE_CUSTOM_DISPLAY_DRIVER      = 1/USE_CUSTOM_DISPLAY_DRIVER      = 0/g' "$DSC"
-          echo "=== Patched display settings ==="
-          grep -iE "FrameBuffer|USE_CUSTOM_DISPLAY_DRIVER" "$DSC" || true
 
-      - name: Build UEFI DEBUG for zizhan (1800x2880)
+          LIUQIN_BIN="BinariesBackup/xiaomi-liuqin/BOOT.MXF.2.0-01018.3-WAIPIO-1"
+
+          echo "=== Replacing SPMI & PmicDxe binaries in uefi-zizhan ==="
+          for drv in SPMI.efi PmicDxe.efi; do
+            SRC=$(find "$LIUQIN_BIN" -iname "$drv" | head -n 1 || true)
+            if [ -n "$SRC" ]; then
+              echo "Found real liuqin driver: $SRC"
+              for DST in $(find uefi-zizhan -iname "$drv"); do
+                echo "Replacing: $DST"
+                cp -f "$SRC" "$DST"
+              done
+            else
+              echo "WARNING: $drv not found in liuqin binaries"
+            fi
+          done
+
+      - name: Build UEFI DEBUG for zizhan (patched for liuqin)
         working-directory: uefi-zizhan
         run: |
           python3 build_uefi.py -d zizhan -r DEBUG -c
@@ -44,7 +59,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: uefi-liuqin-debug-1800x2880
+          name: uefi-liuqin-real-pmic
           path: |
             uefi-zizhan/Mu-*
             uefi-zizhan/out/**/*.img
