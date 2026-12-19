@@ -1,46 +1,52 @@
-name: Build UEFI for liuqin (Silicium SM8475 Base)
+name: Build UEFI liuqin (Silicium / zizhan base)
 
 on:
   workflow_dispatch:
 
+env:
+  CI_BUILD: true
+
 jobs:
-  build:
+  build-uefi:
     runs-on: ubuntu-24.04
 
     steps:
-      - name: Clone uefi-zizhan & submodules
+      - name: Checkout user repo
+        uses: actions/checkout@v4
+
+      - name: Clone uefi-zizhan
         run: |
-          git clone --depth 1 https://github.com/qiumochen/uefi-zizhan.git
-          cd uefi-zizhan
-          git submodule update --init --depth 1 --recursive || true
+          git clone --depth 1 --recursive https://github.com/qiumochen/uefi-zizhan.git
 
       - name: Setup build environment
         working-directory: uefi-zizhan
         run: |
+          sudo apt-get update
           bash ./setup_env.sh -p apt
 
       - name: Patch resolution & name for Xiaomi Pad 6 Pro (liuqin)
         working-directory: uefi-zizhan
         run: |
-          sed -i 's/PcdFrameBufferWidth|2160/PcdFrameBufferWidth|2880/g' Platforms/Xiaomi/zizhanPkg/zizhan.dsc
-          sed -i 's/PcdFrameBufferHeight|1916/PcdFrameBufferHeight|1800/g' Platforms/Xiaomi/zizhanPkg/zizhan.dsc
-          cat Resources/Configs/zizhan.toml
+          DSC="Platforms/Xiaomi/zizhanPkg/zizhan.dsc"
+          sed -i 's/PcdFrameBufferWidth|2160/PcdFrameBufferWidth|2880/g' "$DSC"
+          sed -i 's/PcdFrameBufferHeight|1916/PcdFrameBufferHeight|1800/g' "$DSC"
+          sed -i 's/USE_CUSTOM_DISPLAY_DRIVER      = 1/USE_CUSTOM_DISPLAY_DRIVER      = 0/g' "$DSC"
+          echo "=== Patched display settings ==="
+          grep -iE "FrameBuffer|USE_CUSTOM_DISPLAY_DRIVER" "$DSC" || true
 
-      - name: Build Silicium UEFI (zizhan base -> liuqin)
+      - name: Build UEFI for zizhan (patched for liuqin)
         working-directory: uefi-zizhan
         run: |
-          python3 ./build_uefi.py -d zizhan -r RELEASE -c || python3 ./build_uefi.py -d zizhan -r DEBUG -c
-          echo "=== Output files ==="
-          find . -maxdepth 3 -name "Mu-*" -o -name "*.img" 2>/dev/null || true
+          python3 build_uefi.py -d zizhan -r RELEASE -c
 
-      - name: Upload built UEFI image
+      - name: Find & upload built UEFI images
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: uefi-liuqin-silicium
           path: |
-            uefi-zizhan/Mu-*.img
-            uefi-zizhan/*.img
+            uefi-zizhan/Mu-*
             uefi-zizhan/out/**/*.img
-            uefi-zizhan/Build/**/*.fd
+            uefi-zizhan/out/**/*.fd
+            uefi-zizhan/*.img
           if-no-files-found: warn
