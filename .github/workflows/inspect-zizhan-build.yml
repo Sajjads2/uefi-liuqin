@@ -1,0 +1,19 @@
+name: Inspect uefi-zizhan Build Command
+
+on:
+  workflow_dispatch:
+
+jobs:
+  inspect:
+    runs-on: ubuntu-22.04
+
+    steps:
+      - name: Inspect build_uefi.py & active_devices.yml
+        run: |
+          git clone --depth 1 https://github.com/qiumochen/uefi-zizhan.git
+          echo "=== .github/workflows/active_devices.yml ==="
+          cat uefi-zizhan/.github/workflows/active_devices.yml || true
+          echo "=== build_active_devices.sh ==="
+          cat uefi-zizhan/build_active_devices.sh || true
+          echo "=== Resources/Configs ==="
+          ls -la uefi-zizhan/Resources/Configs/ 2>/dev/null || true
