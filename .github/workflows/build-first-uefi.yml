@@ -26,13 +26,15 @@ jobs:
           git submodule update --init --depth 1 --recursive || true
           pip3 install -r pip-requirements.txt
 
-      - name: Clone liuqin binaries (BOOT.MXF.2.0-01018.3-WAIPIO-1)
+      - name: Clone liuqin binaries & zizhan DTB
         run: |
           git clone --depth 1 --filter=blob:none --sparse https://github.com/Project-Aloha/BinariesBackup.git
           cd BinariesBackup
           git sparse-checkout set xiaomi-liuqin
+          cd ..
+          git clone --depth 1 https://github.com/qiumochen/uefi-zizhan.git
 
-      - name: Prepare xiaomi-liuqin device package (based on qcom-mtp8450)
+      - name: Prepare xiaomi-liuqin device package (with header_version 4)
         run: |
           DEVICE_DIR="mu_aloha_platforms/Platforms/WaipioPkg/Device/xiaomi-liuqin"
           BASE_DIR="mu_aloha_platforms/Platforms/WaipioPkg/Device/qcom-mtp8450"
@@ -67,7 +69,6 @@ jobs:
             fi
           done
 
-          # حذف ماژول‌های با GUID تکراری
           for DUP_GUID in "42031f68-1f0b-429b-93f1-0eb0cf89ddbf" "7942a7eb-b7d5-4e2e-b908-831e4de55b58"; do
             DUP_INF=$(grep -rli "$DUP_GUID" "$DEVICE_DIR/Binaries" || true)
             if [ -n "$DUP_INF" ]; then
@@ -83,13 +84,12 @@ jobs:
             sed -i '1i [Components.common]' "$DEVICE_DIR/DXE.dsc.inc"
           fi
 
+          # استفاده از DTB واقعی شیائومی SM8475 (zizhan)
           mkdir -p "$DEVICE_DIR/DeviceTreeBlob/Linux"
-          FIRST_DTB=$(find "$DEVICE_DIR/DeviceTreeBlob" -name "*.dtb" | head -n 1 || true)
-          if [ -n "$FIRST_DTB" ] && [ ! -f "$DEVICE_DIR/DeviceTreeBlob/Linux/linux-liuqin.dtb" ]; then
-            cp "$FIRST_DTB" "$DEVICE_DIR/DeviceTreeBlob/Linux/linux-liuqin.dtb"
-          elif [ ! -f "$DEVICE_DIR/DeviceTreeBlob/Linux/linux-liuqin.dtb" ]; then
-            touch "$DEVICE_DIR/DeviceTreeBlob/Linux/linux-liuqin.dtb"
-          fi
+          cp uefi-zizhan/Platforms/Xiaomi/zizhanPkg/FdtBlob/sm8475-xiaomi-zizhan.dtb "$DEVICE_DIR/DeviceTreeBlob/Linux/linux-liuqin.dtb"
+
+          # تغییر header_version در sm8450.json به 4
+          sed -i 's/"header_version": 3/"header_version": 4/g' mu_aloha_platforms/build_cfg/sm8450.json
 
           cat << 'EOF' > "$DEVICE_DIR/PcdsFixedAtBuild.dsc.inc"
           [PcdsFixedAtBuild.common]
@@ -128,12 +128,36 @@ jobs:
           bash build_boot_shim.sh -b 0xFFC00000 -s 0x00400000
           python3 build_uefi.py -d xiaomi-liuqin -t RELEASE
 
+      - name: Repack with zizhan-style header v4 + DTB
+        run: |
+          python3 - << 'PYEOF'
+          import gzip, subprocess, sys
+          from pathlib import Path
+
+          shim = Path("mu_aloha_platforms/BootShim/BootShim.bin").read_bytes()
+          fd = Path("mu_aloha_platforms/Build/WaipioPkg/RELEASE_CLANGPDB/FV/SM8450_EFI.fd").read_bytes()
+          dtb = Path("uefi-zizhan/Platforms/Xiaomi/zizhanPkg/FdtBlob/sm8475-xiaomi-zizhan.dtb").read_bytes()
+
+          Path("kernel_v4").write_bytes(gzip.compress(shim + fd, mtime=0) + dtb)
+          Path("ramdisk_empty").write_bytes(b"")
+
+          subprocess.run([
+              sys.executable, "uefi-zizhan/Resources/Scripts/mkbootimg.py",
+              "--header_version", "4",
+              "--kernel", "kernel_v4",
+              "--ramdisk", "ramdisk_empty",
+              "-o", "xiaomi-liuqin-v4.img"
+          ], check=True)
+          PYEOF
+          ls -lh xiaomi-liuqin-v4.img
+
       - name: Upload built UEFI image
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: uefi-liuqin-mtp-build
+          name: uefi-liuqin-v4-build
           path: |
+            xiaomi-liuqin-v4.img
             mu_aloha_platforms/Build/WaipioPkg/xiaomi-liuqin.img
             mu_aloha_platforms/Build/**/*.fd
             mu_aloha_platforms/BootShim/BootShim.bin
