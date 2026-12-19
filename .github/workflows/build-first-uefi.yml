@@ -132,6 +132,3 @@ jobs:
             mu_aloha_platforms/Build/**/*.fd
             mu_aloha_platforms/BootShim/BootShim.bin
           if-no-files-found: warn
-
-
-بعد از Commit changes و اجرای ورک‌فلو، فایل xiaomi-liuqin.img جدید را دانلود کنید و دوباره با fastboot boot xiaomi-liuqin.img روی تبلت تست بزنید!
