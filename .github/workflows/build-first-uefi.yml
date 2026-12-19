@@ -66,18 +66,19 @@ jobs:
             fi
           done
 
-          # حذف ماژول با GUID تکراری (42031f68-1f0b-429b-93f1-0eb0cf89ddbf) از DXE.inc و DXE.dsc.inc
-          DUP_GUID="42031f68-1f0b-429b-93f1-0eb0cf89ddbf"
-          DUP_INF=$(grep -rli "$DUP_GUID" "$DEVICE_DIR/Binaries" || true)
-          if [ -n "$DUP_INF" ]; then
-            echo "Found duplicate GUID in: $DUP_INF"
-            for inf in $DUP_INF; do
-              BASENAME=$(basename "$inf" .inf)
-              echo "Removing duplicate reference to $BASENAME"
-              sed -i "/$BASENAME/d" "$DEVICE_DIR/DXE.inc" 2>/dev/null || true
-              sed -i "/$BASENAME/d" "$DEVICE_DIR/DXE.dsc.inc" 2>/dev/null || true
-            done
-          fi
+          # حذف ماژول‌های با GUID تکراری از DXE.inc و DXE.dsc.inc
+          for DUP_GUID in "42031f68-1f0b-429b-93f1-0eb0cf89ddbf" "7942a7eb-b7d5-4e2e-b908-831e4de55b58"; do
+            DUP_INF=$(grep -rli "$DUP_GUID" "$DEVICE_DIR/Binaries" || true)
+            if [ -n "$DUP_INF" ]; then
+              echo "Found duplicate GUID ($DUP_GUID) in: $DUP_INF"
+              for inf in $DUP_INF; do
+                BASENAME=$(basename "$inf" .inf)
+                echo "Removing duplicate reference to $BASENAME"
+                sed -i "/$BASENAME/d" "$DEVICE_DIR/DXE.inc" 2>/dev/null || true
+                sed -i "/$BASENAME/d" "$DEVICE_DIR/DXE.dsc.inc" 2>/dev/null || true
+              done
+            fi
+          done
 
           if [ -f "$DEVICE_DIR/DXE.dsc.inc" ] && ! grep -q '^\[Components' "$DEVICE_DIR/DXE.dsc.inc"; then
             sed -i '1i [Components.common]' "$DEVICE_DIR/DXE.dsc.inc"
