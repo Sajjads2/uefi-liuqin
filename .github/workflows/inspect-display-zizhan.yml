@@ -1,0 +1,25 @@
+name: Inspect Display & Framebuffer (zizhan vs liuqin)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  inspect:
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Inspect zizhan display & framebuffer config
+        run: |
+          git clone --depth 1 https://github.com/qiumochen/uefi-zizhan.git
+          echo "=== zizhan.dsc Display & SimpleFB settings ==="
+          grep -iE "FrameBuffer|Display|SimpleFb|Gop|Resolution|ConOut|DEBUG|USE_CUSTOM" uefi-zizhan/Platforms/Xiaomi/zizhanPkg/zizhan.dsc | head -n 60 || true
+          echo "=== zizhan MemoryMapLib.c Display entries ==="
+          grep -iE "Display|Splash|FrameBuffer|0x[0-9A-Fa-f]{7,8}" uefi-zizhan/Platforms/Xiaomi/zizhanPkg/Library/MemoryMapLib/MemoryMapLib.c | head -n 40 || true
+          echo "=== zizhan ConfigurationMapLib ==="
+          find uefi-zizhan/Platforms/Xiaomi/zizhanPkg -iname "*Config*" | head -n 10
+
+      - name: Check liuqin real framebuffer address from mainline DTS
+        run: |
+          git clone --depth 1 https://github.com/yzddmr6/xiaomipad-6pro-mainline.git || true
+          echo "=== Searching for cont_splash / framebuffer / memory in liuqin DTS ==="
+          grep -rnE "cont_splash|splash_region|framebuffer|0xb8|0x9c|0xfe" xiaomipad-6pro-mainline/ 2>/dev/null | head -n 40 || true
