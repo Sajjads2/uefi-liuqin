@@ -1,0 +1,19 @@
+name: Inspect zizhan MemoryMap & BootImg
+
+on:
+  workflow_dispatch:
+
+jobs:
+  inspect:
+    runs-on: ubuntu-22.04
+
+    steps:
+      - name: Inspect zizhan MemoryMap & build-bootimg.py
+        run: |
+          git clone --depth 1 https://github.com/qiumochen/uefi-zizhan.git
+          echo "=== zizhan MemoryMapLib.c (first 60 lines) ==="
+          head -n 60 uefi-zizhan/Platforms/Xiaomi/zizhanPkg/Library/MemoryMapLib/MemoryMapLib.c
+          echo "=== zizhan FD_BASE / FD_SIZE in repo ==="
+          grep -rnE "0x[0-9A-Fa-f]{7,8}" uefi-zizhan/Platforms/Xiaomi/zizhanPkg/ | grep -iE "FD|UEFI|Display|Splash" | head -n 30 || true
+          echo "=== zizhan scripts/build-bootimg.py ==="
+          cat uefi-zizhan/scripts/build-bootimg.py
