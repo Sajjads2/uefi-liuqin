@@ -32,7 +32,7 @@ jobs:
           cd BinariesBackup
           git sparse-checkout set xiaomi-liuqin
 
-      - name: Prepare xiaomi-liuqin device package (with fixed paths)
+      - name: Prepare xiaomi-liuqin device package (with fixed paths & header)
         run: |
           DEVICE_DIR="mu_aloha_platforms/Platforms/WaipioPkg/Device/xiaomi-liuqin"
           HDK_DIR="mu_aloha_platforms/Platforms/WaipioPkg/Device/qcom-hdk8450"
@@ -44,19 +44,15 @@ jobs:
           mkdir -p "$DEVICE_DIR/Binaries"
           cp -r "$LIUQIN_BIN/"* "$DEVICE_DIR/Binaries/"
 
-          # کپی فایل‌های RawFiles (مثل logo1.bmp و logo2.bmp) در صورت نبودن
           if [ -d "$HDK_DIR/Binaries/RawFiles" ]; then
             mkdir -p "$DEVICE_DIR/Binaries/RawFiles"
             cp -rn "$HDK_DIR/Binaries/RawFiles/"* "$DEVICE_DIR/Binaries/RawFiles/" || true
           fi
 
-          # جایگزینی و اصلاح مسیر در APRIORI.inc و DXE.inc و DXE.dsc.inc
           PREFIX="WaipioPkg/Device/xiaomi-liuqin/Binaries/"
           for f in APRIORI.inc DXE.inc DXE.dsc.inc; do
             if [ -f "$LIUQIN_BIN/$f" ]; then
-              echo "Using real $f from xiaomi-liuqin and fixing paths"
               cp "$LIUQIN_BIN/$f" "$DEVICE_DIR/$f"
-              # اضافه کردن پیشوند مسیر به فایل‌های INF / RawFiles / QcomPkg / ArmPkg / MdeModulePkg / FatPkg / EmbeddedPkg / MiPkg
               sed -i "s|QcomPkg/|${PREFIX}QcomPkg/|g" "$DEVICE_DIR/$f"
               sed -i "s|ArmPkg/|${PREFIX}ArmPkg/|g" "$DEVICE_DIR/$f"
               sed -i "s|MdeModulePkg/|${PREFIX}MdeModulePkg/|g" "$DEVICE_DIR/$f"
@@ -64,19 +60,16 @@ jobs:
               sed -i "s|EmbeddedPkg/|${PREFIX}EmbeddedPkg/|g" "$DEVICE_DIR/$f"
               sed -i "s|MiPkg/|${PREFIX}MiPkg/|g" "$DEVICE_DIR/$f"
               sed -i "s|RawFiles/|${PREFIX}RawFiles/|g" "$DEVICE_DIR/$f"
-              # جلوگیری از دو برابر شدن پیشوند در صورت وجود
               sed -i "s|${PREFIX}${PREFIX}|${PREFIX}|g" "$DEVICE_DIR/$f"
-            fi
-          done
-
-          # حذف موقت خطوط XBLCore که در بیلد UEFI وجود ندارند
-          for f in APRIORI.inc DXE.inc DXE.dsc.inc; do
-            if [ -f "$DEVICE_DIR/$f" ]; then
               sed -i '/XBLCore/d' "$DEVICE_DIR/$f"
             fi
           done
 
-          # ساخت/کپی فایل linux-liuqin.dtb
+          # اضافه کردن [Components.common] به ابتدای DXE.dsc.inc
+          if [ -f "$DEVICE_DIR/DXE.dsc.inc" ] && ! grep -q '^\[Components' "$DEVICE_DIR/DXE.dsc.inc"; then
+            sed -i '1i [Components.common]' "$DEVICE_DIR/DXE.dsc.inc"
+          fi
+
           mkdir -p "$DEVICE_DIR/DeviceTreeBlob/Linux"
           FIRST_DTB=$(find "$DEVICE_DIR/DeviceTreeBlob" -name "*.dtb" | head -n 1 || true)
           if [ -n "$FIRST_DTB" ] && [ ! -f "$DEVICE_DIR/DeviceTreeBlob/Linux/linux-liuqin.dtb" ]; then
