@@ -32,21 +32,22 @@ jobs:
           cd BinariesBackup
           git sparse-checkout set xiaomi-liuqin
 
-      - name: Prepare xiaomi-liuqin device package (no duplicates)
+      - name: Prepare xiaomi-liuqin device package (based on qcom-mtp8450)
         run: |
           DEVICE_DIR="mu_aloha_platforms/Platforms/WaipioPkg/Device/xiaomi-liuqin"
-          HDK_DIR="mu_aloha_platforms/Platforms/WaipioPkg/Device/qcom-hdk8450"
+          BASE_DIR="mu_aloha_platforms/Platforms/WaipioPkg/Device/qcom-mtp8450"
           LIUQIN_BIN="BinariesBackup/xiaomi-liuqin/BOOT.MXF.2.0-01018.3-WAIPIO-1"
 
-          cp -r "$HDK_DIR" "$DEVICE_DIR"
+          rm -rf "$DEVICE_DIR"
+          cp -r "$BASE_DIR" "$DEVICE_DIR"
 
           rm -rf "$DEVICE_DIR/Binaries"
           mkdir -p "$DEVICE_DIR/Binaries"
           cp -r "$LIUQIN_BIN/"* "$DEVICE_DIR/Binaries/"
 
-          if [ -d "$HDK_DIR/Binaries/RawFiles" ]; then
+          if [ -d "$BASE_DIR/Binaries/RawFiles" ]; then
             mkdir -p "$DEVICE_DIR/Binaries/RawFiles"
-            cp -rn "$HDK_DIR/Binaries/RawFiles/"* "$DEVICE_DIR/Binaries/RawFiles/" || true
+            cp -rn "$BASE_DIR/Binaries/RawFiles/"* "$DEVICE_DIR/Binaries/RawFiles/" || true
           fi
 
           PREFIX="WaipioPkg/Device/xiaomi-liuqin/Binaries/"
@@ -66,14 +67,12 @@ jobs:
             fi
           done
 
-          # حذف ماژول‌های با GUID تکراری از DXE.inc و DXE.dsc.inc
+          # حذف ماژول‌های با GUID تکراری
           for DUP_GUID in "42031f68-1f0b-429b-93f1-0eb0cf89ddbf" "7942a7eb-b7d5-4e2e-b908-831e4de55b58"; do
             DUP_INF=$(grep -rli "$DUP_GUID" "$DEVICE_DIR/Binaries" || true)
             if [ -n "$DUP_INF" ]; then
-              echo "Found duplicate GUID ($DUP_GUID) in: $DUP_INF"
               for inf in $DUP_INF; do
                 BASENAME=$(basename "$inf" .inf)
-                echo "Removing duplicate reference to $BASENAME"
                 sed -i "/$BASENAME/d" "$DEVICE_DIR/DXE.inc" 2>/dev/null || true
                 sed -i "/$BASENAME/d" "$DEVICE_DIR/DXE.dsc.inc" 2>/dev/null || true
               done
@@ -133,7 +132,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: uefi-liuqin-build-v2
+          name: uefi-liuqin-mtp-build
           path: |
             mu_aloha_platforms/Build/WaipioPkg/xiaomi-liuqin.img
             mu_aloha_platforms/Build/**/*.fd
