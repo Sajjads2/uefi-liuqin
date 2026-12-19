@@ -1,4 +1,4 @@
-name: Build UEFI liuqin (Real PMIC & SPMI)
+name: Build UEFI liuqin (Force Real PMIC & SPMI)
 
 on:
   workflow_dispatch:
@@ -27,7 +27,7 @@ jobs:
           sudo apt-get update
           bash ./setup_env.sh -p apt
 
-      - name: Patch display & replace PmicDxe/SPMI with real liuqin binaries
+      - name: Inspect & Force-Replace SPMI / PmicDxe with real liuqin binaries
         run: |
           DSC="uefi-zizhan/Platforms/Xiaomi/zizhanPkg/zizhan.dsc"
           sed -i 's/PcdFrameBufferWidth|2160/PcdFrameBufferWidth|1800/g' "$DSC"
@@ -36,18 +36,20 @@ jobs:
 
           LIUQIN_BIN="BinariesBackup/xiaomi-liuqin/BOOT.MXF.2.0-01018.3-WAIPIO-1"
 
-          echo "=== Replacing SPMI & PmicDxe binaries in uefi-zizhan ==="
-          for drv in SPMI.efi PmicDxe.efi; do
-            SRC=$(find "$LIUQIN_BIN" -iname "$drv" | head -n 1 || true)
-            if [ -n "$SRC" ]; then
-              echo "Found real liuqin driver: $SRC"
-              for DST in $(find uefi-zizhan -iname "$drv"); do
-                echo "Replacing: $DST"
-                cp -f "$SRC" "$DST"
-              done
-            else
-              echo "WARNING: $drv not found in liuqin binaries"
-            fi
+          echo "=== Files matching SPMI/Pmic in uefi-zizhan ==="
+          find uefi-zizhan -iname "*spmi*" -o -iname "*pmic*" | grep -E "\.efi$|\.depex$" || true
+
+          echo "=== Files matching SPMI/Pmic in liuqin ==="
+          find "$LIUQIN_BIN" -iname "*spmi*" -o -iname "*pmic*" | grep -E "\.efi$|\.depex$" || true
+
+          # جایگزینی قطعی تمام فایل‌های SPMI و PmicDxe (چه SPMI.efi چه SPMIDxe.efi و depex ها)
+          for SRC in $(find "$LIUQIN_BIN" -type f \( -iname "*spmi*.efi" -o -iname "*pmic*.efi" -o -iname "*spmi*.depex" -o -iname "*pmic*.depex" \)); do
+            FNAME=$(basename "$SRC")
+            echo "Processing liuqin file: $FNAME"
+            for DST in $(find uefi-zizhan -type f -iname "$FNAME"); do
+              echo "  -> OVERWRITING: $DST"
+              cp -fv "$SRC" "$DST"
+            done
           done
 
       - name: Build UEFI DEBUG for zizhan (patched for liuqin)
@@ -59,7 +61,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: uefi-liuqin-real-pmic
+          name: uefi-liuqin-real-pmic-v2
           path: |
             uefi-zizhan/Mu-*
             uefi-zizhan/out/**/*.img
