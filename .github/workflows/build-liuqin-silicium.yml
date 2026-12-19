@@ -1,4 +1,4 @@
-name: Build UEFI liuqin (DEBUG Display)
+name: Build UEFI liuqin (DEBUG 1800x2880)
 
 on:
   workflow_dispatch:
@@ -24,19 +24,18 @@ jobs:
           sudo apt-get update
           bash ./setup_env.sh -p apt
 
-      - name: Patch for Xiaomi Pad 6 Pro (liuqin) DEBUG & Display
+      - name: Patch for Xiaomi Pad 6 Pro (liuqin) Portrait Stride 1800x2880
         working-directory: uefi-zizhan
         run: |
           DSC="Platforms/Xiaomi/zizhanPkg/zizhan.dsc"
-          # تنظیم رزولوشن واقعی Xiaomi Pad 6 Pro (2880x1800)
-          sed -i 's/PcdFrameBufferWidth|2160/PcdFrameBufferWidth|2880/g' "$DSC"
-          sed -i 's/PcdFrameBufferHeight|1916/PcdFrameBufferHeight|1800/g' "$DSC"
-          # فعال کردن Display Driver اختصاصی در صورت وجود (0 = SimpleFb)
+          # اصلاح عرض و ارتفاع واقعی سخت‌افزاری پنل (1800x2880) تا حروف کج و لرزیده نشوند
+          sed -i 's/PcdFrameBufferWidth|2160/PcdFrameBufferWidth|1800/g' "$DSC"
+          sed -i 's/PcdFrameBufferHeight|1916/PcdFrameBufferHeight|2880/g' "$DSC"
           sed -i 's/USE_CUSTOM_DISPLAY_DRIVER      = 1/USE_CUSTOM_DISPLAY_DRIVER      = 0/g' "$DSC"
           echo "=== Patched display settings ==="
           grep -iE "FrameBuffer|USE_CUSTOM_DISPLAY_DRIVER" "$DSC" || true
 
-      - name: Build UEFI DEBUG for zizhan (patched for liuqin)
+      - name: Build UEFI DEBUG for zizhan (1800x2880)
         working-directory: uefi-zizhan
         run: |
           python3 build_uefi.py -d zizhan -r DEBUG -c
@@ -45,7 +44,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: uefi-liuqin-debug
+          name: uefi-liuqin-debug-1800x2880
           path: |
             uefi-zizhan/Mu-*
             uefi-zizhan/out/**/*.img
