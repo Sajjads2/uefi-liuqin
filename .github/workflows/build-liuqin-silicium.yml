@@ -1,0 +1,46 @@
+name: Build UEFI for liuqin (Silicium SM8475 Base)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Clone uefi-zizhan & submodules
+        run: |
+          git clone --depth 1 https://github.com/qiumochen/uefi-zizhan.git
+          cd uefi-zizhan
+          git submodule update --init --depth 1 --recursive || true
+
+      - name: Setup build environment
+        working-directory: uefi-zizhan
+        run: |
+          bash ./setup_env.sh -p apt
+
+      - name: Patch resolution & name for Xiaomi Pad 6 Pro (liuqin)
+        working-directory: uefi-zizhan
+        run: |
+          sed -i 's/PcdFrameBufferWidth|2160/PcdFrameBufferWidth|2880/g' Platforms/Xiaomi/zizhanPkg/zizhan.dsc
+          sed -i 's/PcdFrameBufferHeight|1916/PcdFrameBufferHeight|1800/g' Platforms/Xiaomi/zizhanPkg/zizhan.dsc
+          cat Resources/Configs/zizhan.toml
+
+      - name: Build Silicium UEFI (zizhan base -> liuqin)
+        working-directory: uefi-zizhan
+        run: |
+          python3 ./build_uefi.py -d zizhan -r RELEASE -c || python3 ./build_uefi.py -d zizhan -r DEBUG -c
+          echo "=== Output files ==="
+          find . -maxdepth 3 -name "Mu-*" -o -name "*.img" 2>/dev/null || true
+
+      - name: Upload built UEFI image
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: uefi-liuqin-silicium
+          path: |
+            uefi-zizhan/Mu-*.img
+            uefi-zizhan/*.img
+            uefi-zizhan/out/**/*.img
+            uefi-zizhan/Build/**/*.fd
+          if-no-files-found: warn
