@@ -1,4 +1,4 @@
-name: Build UEFI liuqin (Fix SimpleFb & Watchdog)
+name: Build UEFI liuqin (Force UI & Display)
 
 on:
   workflow_dispatch:
@@ -27,10 +27,10 @@ jobs:
           sudo apt-get update
           bash ./setup_env.sh -p apt
 
-      - name: Patch display, bypass PmicDxe, and disable WatchdogTimer
+      - name: Patch display, bypass PmicDxe/Watchdog, and enable Release-like UI
         run: |
           DSC="uefi-zizhan/Platforms/Xiaomi/zizhanPkg/zizhan.dsc"
-          # تنظیم رزولوشن 1800x2880 که در عکس قبلی تمام متون را کاملاً صاف نشان داد
+          # رزولوشن ثابت 1800x2880 که متن‌ها را صاف نشان داد
           sed -i 's/PcdFrameBufferWidth|2160/PcdFrameBufferWidth|1800/g' "$DSC"
           sed -i 's/PcdFrameBufferHeight|1916/PcdFrameBufferHeight|2880/g' "$DSC"
           sed -i 's/USE_CUSTOM_DISPLAY_DRIVER      = 1/USE_CUSTOM_DISPLAY_DRIVER      = 0/g' "$DSC"
@@ -40,21 +40,26 @@ jobs:
             sed -i 's/^\([^#]*PmicDxe\)/# \1/gI' "$F"
           done
 
-          # غیرفعال کردن موقت WatchdogTimer و NT_DeviceInfoDxeDriver تا تبلت بعد از ۱ دقیقه خاموش نشود
+          # غیرفعال کردن WatchdogTimer تا تبلت خاموش نشود
           for F in $(grep -rli "WatchdogTimer" uefi-zizhan/Platforms/Xiaomi/ uefi-zizhan/Silicon/Qualcomm/ 2>/dev/null | grep -E "\.fdf$|\.inc$" || true); do
             sed -i 's/^\([^#]*WatchdogTimer\)/# \1/gI' "$F"
           done
 
-      - name: Build UEFI DEBUG for zizhan (patched for liuqin)
+          # غیرفعال کردن NT_DeviceInfoDxeDriver و FeatureEnablerDxe که ممکن است در BdsDxe صفحه را خاکستری کنند
+          for F in $(grep -rli "FeatureEnablerDxe" uefi-zizhan/Platforms/Xiaomi/ uefi-zizhan/Silicon/Qualcomm/ 2>/dev/null | grep -E "\.fdf$|\.inc$" || true); do
+            sed -i 's/^\([^#]*FeatureEnablerDxe\)/# \1/gI' "$F"
+          done
+
+      - name: Build UEFI RELEASE for zizhan (patched for liuqin)
         working-directory: uefi-zizhan
         run: |
-          python3 build_uefi.py -d zizhan -r DEBUG -c
+          python3 build_uefi.py -d zizhan -r RELEASE -c
 
       - name: Find & upload built UEFI images
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: uefi-liuqin-stable-display
+          name: uefi-liuqin-ui-release
           path: |
             uefi-zizhan/Mu-*
             uefi-zizhan/out/**/*.img
