@@ -53,14 +53,12 @@ jobs:
           for f in APRIORI.inc DXE.inc DXE.dsc.inc; do
             if [ -f "$LIUQIN_BIN/$f" ]; then
               cp "$LIUQIN_BIN/$f" "$DEVICE_DIR/$f"
-              # حذف ماژول‌های تکراری که از MU_BASECORE کامپایل می‌شوند
               sed -i '/ArmPkg\//d' "$DEVICE_DIR/$f"
               sed -i '/MdeModulePkg\//d' "$DEVICE_DIR/$f"
               sed -i '/FatPkg\//d' "$DEVICE_DIR/$f"
               sed -i '/EmbeddedPkg\//d' "$DEVICE_DIR/$f"
               sed -i '/XBLCore/d' "$DEVICE_DIR/$f"
 
-              # اضافه کردن پیشوند مسیر به ماژول‌های اختصاصی باقی‌مانده
               sed -i "s|QcomPkg/|${PREFIX}QcomPkg/|g" "$DEVICE_DIR/$f"
               sed -i "s|MiPkg/|${PREFIX}MiPkg/|g" "$DEVICE_DIR/$f"
               sed -i "s|RawFiles/|${PREFIX}RawFiles/|g" "$DEVICE_DIR/$f"
@@ -68,7 +66,19 @@ jobs:
             fi
           done
 
-          # اضافه کردن [Components.common] به ابتدای DXE.dsc.inc
+          # حذف ماژول با GUID تکراری (42031f68-1f0b-429b-93f1-0eb0cf89ddbf) از DXE.inc و DXE.dsc.inc
+          DUP_GUID="42031f68-1f0b-429b-93f1-0eb0cf89ddbf"
+          DUP_INF=$(grep -rli "$DUP_GUID" "$DEVICE_DIR/Binaries" || true)
+          if [ -n "$DUP_INF" ]; then
+            echo "Found duplicate GUID in: $DUP_INF"
+            for inf in $DUP_INF; do
+              BASENAME=$(basename "$inf" .inf)
+              echo "Removing duplicate reference to $BASENAME"
+              sed -i "/$BASENAME/d" "$DEVICE_DIR/DXE.inc" 2>/dev/null || true
+              sed -i "/$BASENAME/d" "$DEVICE_DIR/DXE.dsc.inc" 2>/dev/null || true
+            done
+          fi
+
           if [ -f "$DEVICE_DIR/DXE.dsc.inc" ] && ! grep -q '^\[Components' "$DEVICE_DIR/DXE.dsc.inc"; then
             sed -i '1i [Components.common]' "$DEVICE_DIR/DXE.dsc.inc"
           fi
