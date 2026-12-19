@@ -1,4 +1,4 @@
-name: Build UEFI liuqin (Real PmicDxeLa & SPMIDxe)
+name: Build UEFI liuqin (Fix SPMI MemoryMap)
 
 on:
   workflow_dispatch:
@@ -27,34 +27,34 @@ jobs:
           sudo apt-get update
           bash ./setup_env.sh -p apt
 
-      - name: Patch display & replace PmicDxe/SPMI with real liuqin drivers
+      - name: Patch display, replace PmicDxe/SPMI, and fix MemoryMapLib
         run: |
           DSC="uefi-zizhan/Platforms/Xiaomi/zizhanPkg/zizhan.dsc"
           sed -i 's/PcdFrameBufferWidth|2160/PcdFrameBufferWidth|1800/g' "$DSC"
           sed -i 's/PcdFrameBufferHeight|1916/PcdFrameBufferHeight|2880/g' "$DSC"
           sed -i 's/USE_CUSTOM_DISPLAY_DRIVER      = 1/USE_CUSTOM_DISPLAY_DRIVER      = 0/g' "$DSC"
 
-          LIUQIN_BIN="BinariesBackup/xiaomi-liuqin/BOOT.MXF.2.0-01018.3-WAIPIO-1"
+          # اضافه کردن آدرس PMIC_ARB / SPMI (0x0C400000) به MemoryMapLib.c در صورت نبودن
+          MEMMAP="uefi-zizhan/Platforms/Xiaomi/zizhanPkg/Library/MemoryMapLib/MemoryMapLib.c"
+          if ! grep -qi "0x0C400000" "$MEMMAP"; then
+            echo "Adding SPMI/PMIC_ARB (0x0C400000) to MemoryMapLib.c"
+            sed -i '/{"SMMU"/i \  {"PMIC_ARB",           0x0C400000, 0x00400000, AddDev, MMAP_IO, UNCACHEABLE, MmIO,   NS_DEVICE},' "$MEMMAP"
+          else
+            echo "0x0C400000 already exists in MemoryMapLib.c"
+          fi
 
-          # پیدا کردن دقیق فایل‌های SPMI و PmicDxe واقعی تبلت liuqin
+          LIUQIN_BIN="BinariesBackup/xiaomi-liuqin/BOOT.MXF.2.0-01018.3-WAIPIO-1"
           LIUQIN_SPMI=$(find "$LIUQIN_BIN" -type f -iname "*spmi*.efi" | head -n 1 || true)
           LIUQIN_PMIC=$(find "$LIUQIN_BIN" -type f -iname "*pmic*.efi" | grep -iE "PmicDxe" | head -n 1 || true)
 
-          echo "Real liuqin SPMI: ${LIUQIN_SPMI:-NOT FOUND}"
-          echo "Real liuqin PMIC: ${LIUQIN_PMIC:-NOT FOUND}"
-
-          # جایگزینی در تمام پوشه‌های Binaries داخل uefi-zizhan (چه SPMI.efi چه SPMIDxe.efi)
           if [ -n "$LIUQIN_SPMI" ]; then
             for DST in $(find uefi-zizhan/Binaries -type f \( -iname "SPMIDxe.efi" -o -iname "SPMI.efi" \)); do
-              echo "OVERWRITING SPMI -> $DST"
               cp -f "$LIUQIN_SPMI" "$DST"
             done
           fi
 
-          # جایگزینی در تمام پوشه‌های Binaries داخل uefi-zizhan (چه PmicDxeLa.efi چه PmicDxe.efi)
           if [ -n "$LIUQIN_PMIC" ]; then
             for DST in $(find uefi-zizhan/Binaries -type f \( -iname "PmicDxeLa.efi" -o -iname "PmicDxe.efi" -o -iname "PmicDxeLa.patched.efi" \)); do
-              echo "OVERWRITING PMIC -> $DST"
               cp -f "$LIUQIN_PMIC" "$DST"
             done
           fi
@@ -68,7 +68,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: uefi-liuqin-real-pmic-final
+          name: uefi-liuqin-spmi-memmap
           path: |
             uefi-zizhan/Mu-*
             uefi-zizhan/out/**/*.img
