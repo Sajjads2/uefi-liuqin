@@ -1,0 +1,24 @@
+name: Inspect MemoryMap & Framebuffer (liuqin)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  inspect-mem:
+    runs-on: ubuntu-22.04
+
+    steps:
+      - name: Inspect qcom-hdk8450 MemoryMapLib
+        run: |
+          git clone --depth 1 https://github.com/Project-Aloha/mu_aloha_platforms.git
+          echo "=== qcom-hdk8450 PlatformMemoryMapLib.c ==="
+          cat mu_aloha_platforms/Platforms/WaipioPkg/Device/qcom-hdk8450/Library/PlatformMemoryMapLib/PlatformMemoryMapLib.c
+          echo "=== qcom-hdk8450 PlatformConfigurationMapLib.c ==="
+          cat mu_aloha_platforms/Platforms/WaipioPkg/Device/qcom-hdk8450/Library/PlatformConfigurationMapLib/PlatformConfigurationMapLib.c || true
+
+      - name: Inspect liuqin DTS for reserved memory & framebuffer
+        run: |
+          git clone --depth 1 https://github.com/yzddmr6/xiaomipad-6pro-mainline.git || true
+          echo "=== Searching for liuqin dts / framebuffer / splash ==="
+          find xiaomipad-6pro-mainline -maxdepth 4 -iname "*liuqin*" -o -iname "*.dts*" 2>/dev/null | head -n 30 || true
+          grep -rnE "splash|framebuffer|cont_splash|0x9c|0xb8" xiaomipad-6pro-mainline/ 2>/dev/null | head -n 30 || true
