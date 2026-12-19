@@ -1,4 +1,4 @@
-name: Build UEFI liuqin (Bypass PmicDxe Crash)
+name: Build UEFI liuqin (Fix SimpleFb & Watchdog)
 
 on:
   workflow_dispatch:
@@ -27,18 +27,22 @@ jobs:
           sudo apt-get update
           bash ./setup_env.sh -p apt
 
-      - name: Patch display & temporarily disable PmicDxe to bypass SPMI abort
+      - name: Patch display, bypass PmicDxe, and disable WatchdogTimer
         run: |
           DSC="uefi-zizhan/Platforms/Xiaomi/zizhanPkg/zizhan.dsc"
+          # تنظیم رزولوشن 1800x2880 که در عکس قبلی تمام متون را کاملاً صاف نشان داد
           sed -i 's/PcdFrameBufferWidth|2160/PcdFrameBufferWidth|1800/g' "$DSC"
           sed -i 's/PcdFrameBufferHeight|1916/PcdFrameBufferHeight|2880/g' "$DSC"
           sed -i 's/USE_CUSTOM_DISPLAY_DRIVER      = 1/USE_CUSTOM_DISPLAY_DRIVER      = 0/g' "$DSC"
 
-          # غیرفعال کردن موقت PmicDxe و PmicDxeLa در فایل‌های fdf/inc برای عبور از Synchronous external abort
-          echo "=== Disabling PmicDxe in FDF/INC files ==="
+          # غیرفعال کردن موقت PmicDxe برای عبور از Synchronous external abort
           for F in $(grep -rli "PmicDxe" uefi-zizhan/Platforms/Xiaomi/ uefi-zizhan/Silicon/Qualcomm/ 2>/dev/null | grep -E "\.fdf$|\.inc$" || true); do
-            echo "Commenting PmicDxe in: $F"
             sed -i 's/^\([^#]*PmicDxe\)/# \1/gI' "$F"
+          done
+
+          # غیرفعال کردن موقت WatchdogTimer و NT_DeviceInfoDxeDriver تا تبلت بعد از ۱ دقیقه خاموش نشود
+          for F in $(grep -rli "WatchdogTimer" uefi-zizhan/Platforms/Xiaomi/ uefi-zizhan/Silicon/Qualcomm/ 2>/dev/null | grep -E "\.fdf$|\.inc$" || true); do
+            sed -i 's/^\([^#]*WatchdogTimer\)/# \1/gI' "$F"
           done
 
       - name: Build UEFI DEBUG for zizhan (patched for liuqin)
@@ -50,7 +54,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: uefi-liuqin-bypass-pmic
+          name: uefi-liuqin-stable-display
           path: |
             uefi-zizhan/Mu-*
             uefi-zizhan/out/**/*.img
