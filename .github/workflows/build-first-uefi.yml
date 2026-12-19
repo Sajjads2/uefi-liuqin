@@ -32,7 +32,7 @@ jobs:
           cd BinariesBackup
           git sparse-checkout set xiaomi-liuqin
 
-      - name: Prepare xiaomi-liuqin device package (with real APRIORI/DXE)
+      - name: Prepare xiaomi-liuqin device package (with fixed paths)
         run: |
           DEVICE_DIR="mu_aloha_platforms/Platforms/WaipioPkg/Device/xiaomi-liuqin"
           HDK_DIR="mu_aloha_platforms/Platforms/WaipioPkg/Device/qcom-hdk8450"
@@ -44,19 +44,37 @@ jobs:
           mkdir -p "$DEVICE_DIR/Binaries"
           cp -r "$LIUQIN_BIN/"* "$DEVICE_DIR/Binaries/"
 
-          # جایگزینی فایل‌های APRIORI و DXE با نسخه واقعی تبلت liuqin (در صورت وجود)
-          for f in APRIORI.inc DXE.inc DXE.dsc.inc; do
-            if [ -f "$LIUQIN_BIN/$f" ]; then
-              echo "Using real $f from xiaomi-liuqin"
-              cp "$LIUQIN_BIN/$f" "$DEVICE_DIR/$f"
-            fi
-          done
-
-          # کپی فایل‌های RawFiles (مثل logo2.bmp) در صورت نبودن
+          # کپی فایل‌های RawFiles (مثل logo1.bmp و logo2.bmp) در صورت نبودن
           if [ -d "$HDK_DIR/Binaries/RawFiles" ]; then
             mkdir -p "$DEVICE_DIR/Binaries/RawFiles"
             cp -rn "$HDK_DIR/Binaries/RawFiles/"* "$DEVICE_DIR/Binaries/RawFiles/" || true
           fi
+
+          # جایگزینی و اصلاح مسیر در APRIORI.inc و DXE.inc و DXE.dsc.inc
+          PREFIX="WaipioPkg/Device/xiaomi-liuqin/Binaries/"
+          for f in APRIORI.inc DXE.inc DXE.dsc.inc; do
+            if [ -f "$LIUQIN_BIN/$f" ]; then
+              echo "Using real $f from xiaomi-liuqin and fixing paths"
+              cp "$LIUQIN_BIN/$f" "$DEVICE_DIR/$f"
+              # اضافه کردن پیشوند مسیر به فایل‌های INF / RawFiles / QcomPkg / ArmPkg / MdeModulePkg / FatPkg / EmbeddedPkg / MiPkg
+              sed -i "s|QcomPkg/|${PREFIX}QcomPkg/|g" "$DEVICE_DIR/$f"
+              sed -i "s|ArmPkg/|${PREFIX}ArmPkg/|g" "$DEVICE_DIR/$f"
+              sed -i "s|MdeModulePkg/|${PREFIX}MdeModulePkg/|g" "$DEVICE_DIR/$f"
+              sed -i "s|FatPkg/|${PREFIX}FatPkg/|g" "$DEVICE_DIR/$f"
+              sed -i "s|EmbeddedPkg/|${PREFIX}EmbeddedPkg/|g" "$DEVICE_DIR/$f"
+              sed -i "s|MiPkg/|${PREFIX}MiPkg/|g" "$DEVICE_DIR/$f"
+              sed -i "s|RawFiles/|${PREFIX}RawFiles/|g" "$DEVICE_DIR/$f"
+              # جلوگیری از دو برابر شدن پیشوند در صورت وجود
+              sed -i "s|${PREFIX}${PREFIX}|${PREFIX}|g" "$DEVICE_DIR/$f"
+            fi
+          done
+
+          # حذف موقت خطوط XBLCore که در بیلد UEFI وجود ندارند
+          for f in APRIORI.inc DXE.inc DXE.dsc.inc; do
+            if [ -f "$DEVICE_DIR/$f" ]; then
+              sed -i '/XBLCore/d' "$DEVICE_DIR/$f"
+            fi
+          done
 
           # ساخت/کپی فایل linux-liuqin.dtb
           mkdir -p "$DEVICE_DIR/DeviceTreeBlob/Linux"
@@ -103,8 +121,6 @@ jobs:
         run: |
           bash build_boot_shim.sh -b 0xFFC00000 -s 0x00400000
           python3 build_uefi.py -d xiaomi-liuqin -t RELEASE
-          echo "=== MemoryMapLib info ==="
-          find Platforms/WaipioPkg/Device/xiaomi-liuqin/Library -type f 2>/dev/null || true
 
       - name: Upload built UEFI image
         if: always()
@@ -116,3 +132,6 @@ jobs:
             mu_aloha_platforms/Build/**/*.fd
             mu_aloha_platforms/BootShim/BootShim.bin
           if-no-files-found: warn
+
+
+بعد از Commit changes و اجرای ورک‌فلو، فایل xiaomi-liuqin.img جدید را دانلود کنید و دوباره با fastboot boot xiaomi-liuqin.img روی تبلت تست بزنید!
