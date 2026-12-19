@@ -1,0 +1,20 @@
+name: Find Exact SPMI & PmicDxe Path
+
+on:
+  workflow_dispatch:
+
+jobs:
+  find:
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Clone uefi-zizhan & inspect binaries
+        run: |
+          git clone --depth 1 --recursive https://github.com/qiumochen/uefi-zizhan.git
+          echo "=== Searching for PmicDxe / SPMI anywhere in uefi-zizhan ==="
+          find uefi-zizhan -iname "*pmic*" -o -iname "*spmi*" | head -n 60 || true
+          echo "=== Checking zizhan.fdf references to Pmic / SPMI ==="
+          grep -iE "PmicDxe|SPMI" uefi-zizhan/Platforms/Xiaomi/zizhanPkg/zizhan.fdf || true
+          echo "=== Checking zizhanPkg/Binaries ==="
+          ls -la uefi-zizhan/Platforms/Xiaomi/zizhanPkg/ 2>/dev/null || true
+          find uefi-zizhan -maxdepth 4 -iname "*zizhan*" -type d | sort || true
