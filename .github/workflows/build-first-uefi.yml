@@ -32,23 +32,33 @@ jobs:
           cd BinariesBackup
           git sparse-checkout set xiaomi-liuqin
 
-      - name: Prepare xiaomi-liuqin device package
+      - name: Prepare xiaomi-liuqin device package (with real APRIORI/DXE)
         run: |
           DEVICE_DIR="mu_aloha_platforms/Platforms/WaipioPkg/Device/xiaomi-liuqin"
           HDK_DIR="mu_aloha_platforms/Platforms/WaipioPkg/Device/qcom-hdk8450"
+          LIUQIN_BIN="BinariesBackup/xiaomi-liuqin/BOOT.MXF.2.0-01018.3-WAIPIO-1"
+
           cp -r "$HDK_DIR" "$DEVICE_DIR"
 
           rm -rf "$DEVICE_DIR/Binaries"
           mkdir -p "$DEVICE_DIR/Binaries"
-          cp -r BinariesBackup/xiaomi-liuqin/BOOT.MXF.2.0-01018.3-WAIPIO-1/* "$DEVICE_DIR/Binaries/"
+          cp -r "$LIUQIN_BIN/"* "$DEVICE_DIR/Binaries/"
 
-          # کپی فایل‌های RawFiles (مثل logo2.bmp) از qcom-hdk8450 در صورت نبودن
+          # جایگزینی فایل‌های APRIORI و DXE با نسخه واقعی تبلت liuqin (در صورت وجود)
+          for f in APRIORI.inc DXE.inc DXE.dsc.inc; do
+            if [ -f "$LIUQIN_BIN/$f" ]; then
+              echo "Using real $f from xiaomi-liuqin"
+              cp "$LIUQIN_BIN/$f" "$DEVICE_DIR/$f"
+            fi
+          done
+
+          # کپی فایل‌های RawFiles (مثل logo2.bmp) در صورت نبودن
           if [ -d "$HDK_DIR/Binaries/RawFiles" ]; then
             mkdir -p "$DEVICE_DIR/Binaries/RawFiles"
             cp -rn "$HDK_DIR/Binaries/RawFiles/"* "$DEVICE_DIR/Binaries/RawFiles/" || true
           fi
 
-          # ساخت/کپی فایل linux-liuqin.dtb برای عبور از خطای DTB در بیلد اولیه
+          # ساخت/کپی فایل linux-liuqin.dtb
           mkdir -p "$DEVICE_DIR/DeviceTreeBlob/Linux"
           FIRST_DTB=$(find "$DEVICE_DIR/DeviceTreeBlob" -name "*.dtb" | head -n 1 || true)
           if [ -n "$FIRST_DTB" ] && [ ! -f "$DEVICE_DIR/DeviceTreeBlob/Linux/linux-liuqin.dtb" ]; then
@@ -93,27 +103,16 @@ jobs:
         run: |
           bash build_boot_shim.sh -b 0xFFC00000 -s 0x00400000
           python3 build_uefi.py -d xiaomi-liuqin -t RELEASE
-          echo "=== Files in Build ==="
-          find Build -maxdepth 5 2>/dev/null || true
-
-      - name: Package uefi-liuqin.img if FD exists
-        working-directory: mu_aloha_platforms
-        run: |
-          FD_FILE=$(find Build -name "*.fd" | head -n 1 || true)
-          echo "Found FD: ${FD_FILE:-NONE}"
-          if [ -n "$FD_FILE" ] && [ -f "BootShim/BootShim.bin" ]; then
-            cat BootShim/BootShim.bin "$FD_FILE" > uefi-liuqin.img
-            ls -lh uefi-liuqin.img
-          fi
+          echo "=== MemoryMapLib info ==="
+          find Platforms/WaipioPkg/Device/xiaomi-liuqin/Library -type f 2>/dev/null || true
 
       - name: Upload built UEFI image
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: uefi-liuqin-build
+          name: uefi-liuqin-build-v2
           path: |
-            mu_aloha_platforms/uefi-liuqin.img
+            mu_aloha_platforms/Build/WaipioPkg/xiaomi-liuqin.img
             mu_aloha_platforms/Build/**/*.fd
-            mu_aloha_platforms/Build/**/*.img
             mu_aloha_platforms/BootShim/BootShim.bin
           if-no-files-found: warn
