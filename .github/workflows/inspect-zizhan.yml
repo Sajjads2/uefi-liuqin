@@ -1,0 +1,21 @@
+name: Inspect zizhan (Xiaomi SM8475)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  inspect:
+    runs-on: ubuntu-22.04
+
+    steps:
+      - name: Inspect uefi-zizhan device files
+        run: |
+          git clone --depth 1 https://github.com/qiumochen/uefi-zizhan.git
+          echo "=== Finding zizhan device folder ==="
+          find uefi-zizhan/Platforms -maxdepth 4 -iname "*zizhan*" -o -iname "*waipio*" -o -iname "*cape*" | sort | head -n 60
+          echo "=== Checking build_cfg ==="
+          ls -la uefi-zizhan/build_cfg/ 2>/dev/null || true
+          cat uefi-zizhan/build_cfg/sm8450.json 2>/dev/null || true
+          cat uefi-zizhan/build_cfg/sm8475.json 2>/dev/null || true
+          echo "=== Checking zizhan BootShim.S ==="
+          cat uefi-zizhan/BootShim/BootShim.S 2>/dev/null || true
