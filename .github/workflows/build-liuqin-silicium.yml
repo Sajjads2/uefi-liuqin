@@ -1,4 +1,4 @@
-name: Build UEFI liuqin (Fix SPMI MemoryMap)
+name: Build UEFI liuqin (Bypass PmicDxe Crash)
 
 on:
   workflow_dispatch:
@@ -27,37 +27,19 @@ jobs:
           sudo apt-get update
           bash ./setup_env.sh -p apt
 
-      - name: Patch display, replace PmicDxe/SPMI, and fix MemoryMapLib
+      - name: Patch display & temporarily disable PmicDxe to bypass SPMI abort
         run: |
           DSC="uefi-zizhan/Platforms/Xiaomi/zizhanPkg/zizhan.dsc"
           sed -i 's/PcdFrameBufferWidth|2160/PcdFrameBufferWidth|1800/g' "$DSC"
           sed -i 's/PcdFrameBufferHeight|1916/PcdFrameBufferHeight|2880/g' "$DSC"
           sed -i 's/USE_CUSTOM_DISPLAY_DRIVER      = 1/USE_CUSTOM_DISPLAY_DRIVER      = 0/g' "$DSC"
 
-          # اضافه کردن آدرس PMIC_ARB / SPMI (0x0C400000) به MemoryMapLib.c در صورت نبودن
-          MEMMAP="uefi-zizhan/Platforms/Xiaomi/zizhanPkg/Library/MemoryMapLib/MemoryMapLib.c"
-          if ! grep -qi "0x0C400000" "$MEMMAP"; then
-            echo "Adding SPMI/PMIC_ARB (0x0C400000) to MemoryMapLib.c"
-            sed -i '/{"SMMU"/i \  {"PMIC_ARB",           0x0C400000, 0x00400000, AddDev, MMAP_IO, UNCACHEABLE, MmIO,   NS_DEVICE},' "$MEMMAP"
-          else
-            echo "0x0C400000 already exists in MemoryMapLib.c"
-          fi
-
-          LIUQIN_BIN="BinariesBackup/xiaomi-liuqin/BOOT.MXF.2.0-01018.3-WAIPIO-1"
-          LIUQIN_SPMI=$(find "$LIUQIN_BIN" -type f -iname "*spmi*.efi" | head -n 1 || true)
-          LIUQIN_PMIC=$(find "$LIUQIN_BIN" -type f -iname "*pmic*.efi" | grep -iE "PmicDxe" | head -n 1 || true)
-
-          if [ -n "$LIUQIN_SPMI" ]; then
-            for DST in $(find uefi-zizhan/Binaries -type f \( -iname "SPMIDxe.efi" -o -iname "SPMI.efi" \)); do
-              cp -f "$LIUQIN_SPMI" "$DST"
-            done
-          fi
-
-          if [ -n "$LIUQIN_PMIC" ]; then
-            for DST in $(find uefi-zizhan/Binaries -type f \( -iname "PmicDxeLa.efi" -o -iname "PmicDxe.efi" -o -iname "PmicDxeLa.patched.efi" \)); do
-              cp -f "$LIUQIN_PMIC" "$DST"
-            done
-          fi
+          # غیرفعال کردن موقت PmicDxe و PmicDxeLa در فایل‌های fdf/inc برای عبور از Synchronous external abort
+          echo "=== Disabling PmicDxe in FDF/INC files ==="
+          for F in $(grep -rli "PmicDxe" uefi-zizhan/Platforms/Xiaomi/ uefi-zizhan/Silicon/Qualcomm/ 2>/dev/null | grep -E "\.fdf$|\.inc$" || true); do
+            echo "Commenting PmicDxe in: $F"
+            sed -i 's/^\([^#]*PmicDxe\)/# \1/gI' "$F"
+          done
 
       - name: Build UEFI DEBUG for zizhan (patched for liuqin)
         working-directory: uefi-zizhan
@@ -68,7 +50,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: uefi-liuqin-spmi-memmap
+          name: uefi-liuqin-bypass-pmic
           path: |
             uefi-zizhan/Mu-*
             uefi-zizhan/out/**/*.img
