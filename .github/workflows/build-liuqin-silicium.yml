@@ -1,4 +1,4 @@
-name: Build UEFI liuqin (Force UI & Display)
+name: Build UEFI liuqin (Hardware Buttons & UI)
 
 on:
   workflow_dispatch:
@@ -27,10 +27,9 @@ jobs:
           sudo apt-get update
           bash ./setup_env.sh -p apt
 
-      - name: Patch display, bypass PmicDxe/Watchdog, and enable Release-like UI
+      - name: Patch display, bypass PmicDxe/Watchdog, and enable ButtonsDxe
         run: |
           DSC="uefi-zizhan/Platforms/Xiaomi/zizhanPkg/zizhan.dsc"
-          # رزولوشن ثابت 1800x2880 که متن‌ها را صاف نشان داد
           sed -i 's/PcdFrameBufferWidth|2160/PcdFrameBufferWidth|1800/g' "$DSC"
           sed -i 's/PcdFrameBufferHeight|1916/PcdFrameBufferHeight|2880/g' "$DSC"
           sed -i 's/USE_CUSTOM_DISPLAY_DRIVER      = 1/USE_CUSTOM_DISPLAY_DRIVER      = 0/g' "$DSC"
@@ -45,9 +44,19 @@ jobs:
             sed -i 's/^\([^#]*WatchdogTimer\)/# \1/gI' "$F"
           done
 
-          # غیرفعال کردن NT_DeviceInfoDxeDriver و FeatureEnablerDxe که ممکن است در BdsDxe صفحه را خاکستری کنند
+          # غیرفعال کردن FeatureEnablerDxe که ممکن است در BdsDxe صفحه را خاکستری کند
           for F in $(grep -rli "FeatureEnablerDxe" uefi-zizhan/Platforms/Xiaomi/ uefi-zizhan/Silicon/Qualcomm/ 2>/dev/null | grep -E "\.fdf$|\.inc$" || true); do
             sed -i 's/^\([^#]*FeatureEnablerDxe\)/# \1/gI' "$F"
+          done
+
+          # اطمینان از فعال بودن ButtonsDxe در صورت کامنت بودن
+          for F in $(grep -rli "ButtonsDxe" uefi-zizhan/Platforms/Xiaomi/ uefi-zizhan/Silicon/Qualcomm/ 2>/dev/null | grep -E "\.fdf$|\.inc$" || true); do
+            sed -i 's/^#[[:space:]]*\(.*ButtonsDxe.*\)/\1/gI' "$F"
+          done
+
+          # تلاش برای افزایش تایم‌اوت یا غیرفعال کردن auto-return در UniXNU/config در صورت وجود
+          for F in $(grep -rliE "timeout|auto.?boot|return.?to.?firmware" uefi-zizhan/Platforms/Xiaomi/ uefi-zizhan/Silicon/ 2>/dev/null | head -n 10 || true); do
+            echo "Found boot timeout ref in: $F"
           done
 
       - name: Build UEFI RELEASE for zizhan (patched for liuqin)
@@ -59,7 +68,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: uefi-liuqin-ui-release
+          name: uefi-liuqin-buttons-ui
           path: |
             uefi-zizhan/Mu-*
             uefi-zizhan/out/**/*.img
